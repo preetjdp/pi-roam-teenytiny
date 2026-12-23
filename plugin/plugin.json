@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-	"name": "teenytiny.address",
-	"version": "0.1.0",
-	"title": "Teeny Tiny VM address",
+	"name": "teenytiny",
+	"version": "0.2.0",
+	"title": "teenytiny",
 	"description": "Sets Pi's hostname to the VM's teenytiny.dev address."
 }

@@ -4,7 +4,7 @@ import http from "node:http";
 import { totalmem } from "node:os";
 import { promisify } from "node:util";
 
-const { VM_URL, VM_ID, VM_DOMAIN } = process.env;
+const { VM_URL } = process.env;
 const host = new URL(VM_URL).host;
 const roam = { host: "127.0.0.1", port: 8799 };
 
@@ -18,12 +18,9 @@ async function ownerLink() {
   return stdout.match(/\/_pi-roam\/sign-in\/owner\/#\S+/)[0];
 }
 
-// An owner has a root shell. Make a link only while the port is private:
-// then a request with no session goes to the sign-in of Teeny Tiny.
-async function isPrivate() {
-  const res = await fetch(`https://8080-${VM_ID}.${VM_DOMAIN}/`, { redirect: "manual", headers: { accept: "text/html" } });
-  return res.headers.get("location")?.startsWith("https://teenytiny.computer/auth/signin") ?? false;
-}
+// An owner has a root shell. teenytiny sets this header only on a private port,
+// after its sign-in, and removes a copy that a visitor sends.
+const isOwner = (req) => Boolean(req.headers["x-teenytiny-user"]);
 
 const forward = (req) => http.request({ ...roam, method: req.method, path: req.url, headers: req.headers });
 
@@ -32,7 +29,7 @@ const front = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/" && req.headers.accept?.includes("text/html")) {
     if (req.headers.host !== host) return go(VM_URL);
     const signedIn = /(^|; )roam=1/.test(req.headers.cookie ?? "");
-    if (!signedIn && (await isPrivate().catch(() => false))) {
+    if (!signedIn && isOwner(req)) {
       const link = await ownerLink().catch(console.error);
       if (link) return go(link);
     }
@@ -42,6 +39,9 @@ const front = http.createServer(async (req, res) => {
     // The browser used its link: do not make a new one at each visit.
     if (req.method === "POST" && req.url.startsWith("/_pi-roam/sign-in/owner") && r.statusCode === 200)
       r.rawHeaders.push("Set-Cookie", "roam=1; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax");
+    // After a sign-out, the next visit makes a new link.
+    if (req.method === "POST" && req.url === "/_pi-roam/sign-out")
+      r.rawHeaders.push("Set-Cookie", "roam=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax");
     res.writeHead(r.statusCode, r.rawHeaders);
     r.pipe(res);
   });
