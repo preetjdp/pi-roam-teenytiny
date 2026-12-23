@@ -69,6 +69,9 @@ front.on("upgrade", (req, socket, head) => {
 });
 
 // Listen when the page of Pi Roam is ready: the port is the ready check.
+// The startup page of teenytiny shows these lines.
+console.log("Starting Pi Roam...");
 await ownerLink();
+console.log("Building the page of Pi Roam (about 10 seconds)...");
 while (!(await fetch(`http://localhost:${roam.port}/`).catch(() => null))?.ok) await new Promise((r) => setTimeout(r, 300));
-front.listen(8080, "127.0.0.1");
+front.listen(8080, "127.0.0.1", () => console.log("Pi Roam is ready."));
