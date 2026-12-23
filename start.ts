@@ -5,7 +5,7 @@ import { totalmem } from "node:os";
 import { promisify } from "node:util";
 
 const { VM_URL } = process.env;
-const host = new URL(VM_URL).host;
+const host = new URL(VM_URL!).host;
 const roam = { host: "127.0.0.1", port: 8799 };
 
 // `pi-roam` starts the server if it does not run, and prints a one-time
@@ -13,21 +13,21 @@ const roam = { host: "127.0.0.1", port: 8799 };
 // Pi Roam builds its page with esbuild (Go). With 1 GB, that build needs a
 // memory limit, or the kernel stops it.
 const env = totalmem() < 2 ** 31 ? { GOGC: "50", GOMEMLIMIT: "200MiB", ...process.env } : process.env;
-async function ownerLink() {
+async function ownerLink(): Promise<string> {
   const { stdout } = await promisify(execFile)("pi-roam", { env });
-  return stdout.match(/\/_pi-roam\/sign-in\/owner\/#\S+/)[0];
+  return stdout.match(/\/_pi-roam\/sign-in\/owner\/#\S+/)![0];
 }
 
 // An owner has a root shell. teenytiny sets this header only on a private port,
 // after its sign-in, and removes a copy that a visitor sends.
-const isOwner = (req) => Boolean(req.headers["x-teenytiny-user"]);
+const isOwner = (req: http.IncomingMessage) => Boolean(req.headers["x-teenytiny-user"]);
 
-const forward = (req) => http.request({ ...roam, method: req.method, path: req.url, headers: req.headers });
+const forward = (req: http.IncomingMessage) => http.request({ ...roam, method: req.method, path: req.url, headers: req.headers });
 
 const front = http.createServer(async (req, res) => {
-  const go = (location) => res.writeHead(302, { location, "cache-control": "no-store" }).end();
+  const go = (location: string) => res.writeHead(302, { location, "cache-control": "no-store" }).end();
   if (req.method === "GET" && req.url === "/" && req.headers.accept?.includes("text/html")) {
-    if (req.headers.host !== host) return go(VM_URL);
+    if (req.headers.host !== host) return go(VM_URL!);
     const signedIn = /(^|; )roam=1/.test(req.headers.cookie ?? "");
     if (!signedIn && isOwner(req)) {
       const link = await ownerLink().catch(console.error);
@@ -37,12 +37,12 @@ const front = http.createServer(async (req, res) => {
   const up = forward(req);
   up.on("response", (r) => {
     // The browser used its link: do not make a new one at each visit.
-    if (req.method === "POST" && req.url.startsWith("/_pi-roam/sign-in/owner") && r.statusCode === 200)
+    if (req.method === "POST" && req.url!.startsWith("/_pi-roam/sign-in/owner") && r.statusCode === 200)
       r.rawHeaders.push("Set-Cookie", "roam=1; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax");
     // After a sign-out, the next visit makes a new link.
     if (req.method === "POST" && req.url === "/_pi-roam/sign-out")
       r.rawHeaders.push("Set-Cookie", "roam=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax");
-    res.writeHead(r.statusCode, r.rawHeaders);
+    res.writeHead(r.statusCode!, r.rawHeaders);
     r.pipe(res);
   });
   up.on("error", () => res.headersSent ? res.destroy() : res.writeHead(502).end());
