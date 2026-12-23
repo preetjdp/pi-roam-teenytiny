@@ -2,7 +2,7 @@ FROM node:26.15.1-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git && rm -rf /var/lib/apt/lists/*
 RUN npm install -g @earendil-works/pi-roam@1.11.0
 COPY plugin /root/.config/pi/plugins/teenytiny
-COPY roam.svg /opt/roam.svg
+COPY assets/roam.svg /opt/roam.svg
 LABEL computer.teenytiny.app.name="Pi Roam" \
       computer.teenytiny.app.description="Pi Roam, in a new tab." \
       computer.teenytiny.app.label="roam" \
